@@ -20,6 +20,10 @@ from energia_clima.config import (
 logger = logging.getLogger(__name__)
 
 
+class PipelineError(Exception):
+    """Pelo menos uma fonte falhou."""
+
+
 def resume_date(loaded: set[date], end: date) -> date | None:
     """Primeira data que falta carregar, ou None se estiver tudo em dia."""
     window_start = end - timedelta(days=LOOKBACK_DAYS - 1)
@@ -86,11 +90,25 @@ def run(source: str = "tudo", start: date | None = None, end: date | None = None
         httpx.Client(timeout=60) as client,
     ):
         database.create_tables(connection)
-        if source in ("clima", "tudo"):
-            weather_end = end or today - timedelta(days=ARCHIVE_DELAY_DAYS)
-            run_weather(connection, client, start, weather_end)
-        if source in ("carga", "tudo"):
-            run_load(connection, client, start, end, today)
+        collectors = {
+            "clima": lambda: run_weather(
+                connection, client, start, end or today - timedelta(days=ARCHIVE_DELAY_DAYS)
+            ),
+            "carga": lambda: run_load(connection, client, start, end, today),
+        }
+        # As fontes são independentes: a falha de uma não impede a coleta da outra.
+        failed = []
+        for name, collect in collectors.items():
+            if source not in (name, "tudo"):
+                continue
+            try:
+                collect()
+            except Exception:
+                logger.exception("falha na coleta de %s", name)
+                failed.append(name)
+
+    if failed:
+        raise PipelineError(f"coleta com falha: {', '.join(failed)}")
 
 
 def main() -> None:
@@ -104,4 +122,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # O httpx registra cada URL em INFO; os logs do pipeline já resumem a coleta.
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    run(args.source, args.start, args.end)
+    try:
+        run(args.source, args.start, args.end)
+    except PipelineError as error:
+        logger.error("%s", error)
+        raise SystemExit(1) from error
