@@ -1,0 +1,13 @@
+# Sem segredos: por padrão usa o socket local; a CI define as variáveis.
+energia_clima:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DBT_HOST', '/var/run/postgresql') }}"
+      port: 5432
+      user: "{{ env_var('DBT_USER', env_var('USER', 'postgres')) }}"
+      password: "{{ env_var('DBT_PASSWORD', '') }}"
+      dbname: "{{ env_var('DBT_DBNAME', 'energia_clima') }}"
+      schema: analytics
+      threads: 2

@@ -21,3 +21,16 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      - name: dbt build com dados sintéticos
+        env:
+          PGPASSWORD: postgres
+          DBT_HOST: localhost
+          DBT_USER: postgres
+          DBT_PASSWORD: postgres
+          DBT_DBNAME: energia_clima_dbt
+        run: |
+          createdb -h localhost -U postgres energia_clima_dbt
+          for file in sql/*.sql ci/fixtures.sql; do
+            psql -h localhost -U postgres -d energia_clima_dbt -v ON_ERROR_STOP=1 -f "$file"
+          done
+          uv run dbt build --project-dir dbt --profiles-dir dbt

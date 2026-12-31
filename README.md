@@ -8,15 +8,17 @@ energia em cada região do Brasil?**
 - [x] Coleta de clima pela API histórica da Open-Meteo
 - [x] Coleta da carga de energia diária (ONS)
 - [ ] Raspagem de dados da ANEEL
-- [ ] Transformações e testes com dbt
+- [x] Transformações e testes com dbt
 - [ ] Orquestração com Prefect
 
 ## Arquitetura
 
 ```
 Open-Meteo (API) --+
-                   +--> extração (retentativas) -> validação -> PostgreSQL (raw)
+                   +--> extração (retentativas) -> validação -> PostgreSQL (raw) -> dbt
 ONS (CSV anual) ---+
+
+dbt: staging -> intermediate -> analytics.fct_energy_weather_daily
 ```
 
 ## Como executar
@@ -32,6 +34,38 @@ uv run energia-clima --start 2025-01-01 --end 2025-12-31      # reprocessa um pe
 ```
 
 Para usar outra conexão, defina a variável `DATABASE_URL`.
+
+## Transformações (dbt)
+
+Depois da coleta:
+
+```bash
+uv run dbt build --project-dir dbt --profiles-dir dbt             # modelos, feriados e testes
+uv run dbt source freshness --project-dir dbt --profiles-dir dbt  # atualidade dos dados
+```
+
+A conexão do dbt usa o socket local; para mudar, veja as variáveis em `dbt/profiles.yml`.
+
+| Modelo | Grão | Conteúdo |
+|---|---|---|
+| `stg_openmeteo__hourly` | cidade e hora | JSON aberto em colunas |
+| `stg_ons__load` | subsistema e dia | carga em MW médios |
+| `int_weather__daily` | cidade e dia | temperatura média, máxima, mínima e umidade |
+| `fct_energy_weather_daily` | subsistema e dia | carga, clima, fim de semana e feriados |
+
+## Primeiros resultados
+
+Período: 01/01/2025 a 24/12/2026. Correlação entre temperatura média e carga:
+
+| Subsistema | Todos os dias | Só dias úteis |
+|---|---|---|
+| Sudeste/Centro-Oeste | 0,60 | 0,78 |
+| Sul | 0,55 | 0,74 |
+| Norte | 0,69 | 0,72 |
+| Nordeste | 0,59 | 0,68 |
+
+A relação é mais forte quando se separam fins de semana, feriados e pontos facultativos.
+Correlação não prova causa: sazonalidade e crescimento do consumo também influenciam.
 
 ## Testes
 

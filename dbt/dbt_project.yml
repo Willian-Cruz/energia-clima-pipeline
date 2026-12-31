@@ -1,0 +1,27 @@
+name: energia_clima
+version: "0.1.0"
+profile: energia_clima
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+models:
+  energia_clima:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: analytics
+      +materialized: table
+
+seeds:
+  energia_clima:
+    +schema: staging
+    feriados:
+      +column_types:
+        date: date

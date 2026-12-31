@@ -13,3 +13,8 @@ wheels/
 .env
 .pytest_cache/
 .ruff_cache/
+
+# dbt
+target/
+logs/
+dbt/.user.yml

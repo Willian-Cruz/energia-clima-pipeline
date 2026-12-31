@@ -1,0 +1,69 @@
+version: 2
+
+seeds:
+  - name: feriados
+    description: Feriados nacionais e pontos facultativos de 2025 a 2027.
+    columns:
+      - name: date
+        data_tests: [not_null, unique]
+      - name: type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [feriado, ponto_facultativo]
+
+models:
+  - name: stg_openmeteo__hourly
+    description: Clima por cidade e hora (horário de Brasília).
+    columns:
+      - name: observed_at
+        data_tests: [not_null]
+      - name: temperature_c
+        data_tests: [not_null]
+      - name: relative_humidity_pct
+        data_tests: [not_null]
+
+  - name: stg_ons__load
+    description: Carga diária por subsistema, em MW médios.
+    columns:
+      - name: subsystem
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [N, NE, S, SE]
+      - name: date
+        data_tests: [not_null]
+      - name: load_mwmed
+        data_tests: [not_null]
+
+  - name: int_weather__daily
+    description: Resumo diário do clima por cidade.
+    columns:
+      - name: hours
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [24]
+                quote: false
+
+  - name: fct_energy_weather_daily
+    description: Carga de energia e clima por subsistema e dia.
+    columns:
+      - name: subsystem
+        description: Subsistema do ONS (N, NE, S, SE).
+        data_tests: [not_null]
+      - name: date
+        data_tests: [not_null]
+      - name: weather_city
+        description: Cidade usada como aproximação do clima da região.
+      - name: load_mwmed
+        description: Carga de energia, em MW médios.
+        data_tests: [not_null]
+      - name: temperature_avg_c
+        data_tests: [not_null]
+      - name: day_of_week
+        description: 1 é segunda-feira e 7 é domingo.
+      - name: is_business_day
+        description: Falso em fins de semana, feriados e pontos facultativos.
+        data_tests: [not_null]

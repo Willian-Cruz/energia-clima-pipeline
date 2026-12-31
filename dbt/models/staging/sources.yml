@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: openmeteo_weather
+        description: Série horária de clima, uma linha por cidade e dia.
+        config:
+          loaded_at_field: "date::timestamp"
+          # A API histórica já atrasa cerca de 6 dias.
+          freshness:
+            warn_after: {count: 8, period: day}
+            error_after: {count: 14, period: day}
+      - name: ons_load
+        description: Carga de energia diária por subsistema.
+        config:
+          loaded_at_field: "date::timestamp"
+          freshness:
+            warn_after: {count: 3, period: day}
+            error_after: {count: 7, period: day}
