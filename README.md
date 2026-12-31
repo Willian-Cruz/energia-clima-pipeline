@@ -12,18 +12,20 @@ do mesmo mês em cada região.
 
 | Subsistema | Correlação (todos os dias) | Correlação (dias úteis) | Carga por °C, no período | Carga por °C, no mesmo mês |
 |---|---|---|---|---|
-| Sudeste/Centro-Oeste | 0,60 | 0,78 | +1,8% | +1,0% (+465 MW médios) |
-| Sul | 0,55 | 0,74 | +1,5% | +0,8% (+120 MW médios) |
+| Sudeste/Centro-Oeste | 0,60 | 0,78 | +1,7% | +1,0% (+466 MW médios) |
+| Sul | 0,55 | 0,74 | +1,5% | +0,8% (+124 MW médios) |
 | Nordeste | 0,59 | 0,68 | +3,9% | +1,2% (+169 MW médios) |
-| Norte | 0,69 | 0,72 | +3,4% | +1,1% (+93 MW médios) |
+| Norte | 0,69 | 0,72 | +3,4% | +1,1% (+92 MW médios) |
 
-Período: 01/01/2025 a 24/12/2026.
+Período: 01/01/2025 a 25/12/2026.
 
 - **Por que duas variações por °C:** a do período mistura temperatura, estação do ano e crescimento
   do consumo. A do mesmo mês reduz essa mistura, por isso é menor e mais confiável.
 - **Sul:** a relação só aparece no calor. Abaixo de cerca de 18 °C a carga quase não muda, então a
   média por °C subestima o efeito dos dias quentes.
 - **Dias úteis:** a relação fica mais forte sem fins de semana, feriados e pontos facultativos.
+  O Dia do Servidor e os pontos facultativos de meio período contam como dias úteis; retirá-los
+  quase não muda o resultado.
 - **Correlação não prova causa**, e uma única cidade representa o clima de cada região.
 
 ## Situação atual
@@ -153,6 +155,8 @@ uv run ruff check .
 - Revisões do ONS em anos anteriores só entram ao reprocessar o período com `--start`.
 - Um dia de clima já carregado não é buscado de novo, a não ser com `--start`.
 - O agendamento só funciona com o computador e os dois processos do Prefect ligados.
+- A lista de feriados vai até 2027 e segue o calendário federal. Feriados estaduais e municipais
+  ficam de fora.
 - A bandeira é nacional e mensal: não explica diferenças entre regiões, e seu efeito se mistura
   com o da estação do ano. Serve como contexto, não como prova de efeito no consumo.
 

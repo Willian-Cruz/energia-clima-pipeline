@@ -2,7 +2,10 @@ version: 2
 
 seeds:
   - name: feriados
-    description: Feriados nacionais e pontos facultativos de 2025 a 2027.
+    description: >-
+      Feriados nacionais, Carnaval, Corpus Christi e emendas de 2025 a 2027, conferidos com o
+      calendário federal. Não inclui o Dia do Servidor nem os pontos facultativos de meio período
+      (Quarta-feira de Cinzas, 24/12 e 31/12).
     columns:
       - name: date
         data_tests: [not_null, unique]
