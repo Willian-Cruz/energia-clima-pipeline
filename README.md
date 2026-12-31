@@ -33,12 +33,13 @@ Período: 01/01/2025 a 24/12/2026.
 - [x] Coleta das bandeiras tarifárias mensais (ANEEL)
 - [x] Transformações e testes com dbt
 - [x] Gráfico e tabela de resultados
-- [ ] Orquestração com Prefect
+- [x] Orquestração com Prefect
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
+    prefect([Prefect<br/>fluxo diário])
     subgraph fontes[Fontes públicas]
         meteo[Open-Meteo<br/>clima por hora, API]
         ons[ONS<br/>carga diária, CSV]
@@ -65,6 +66,8 @@ flowchart LR
     staging -->|dbt| mart
     intermediate -->|dbt| mart
     mart --> grafico
+    prefect -.->|executa| coleta
+    prefect -.->|executa o dbt| banco
 ```
 
 ## Como executar
@@ -100,6 +103,24 @@ A conexão do dbt usa o socket local; para mudar, veja as variáveis em `dbt/pro
 | `int_weather__daily` | cidade e dia | temperatura média, máxima, mínima e umidade |
 | `fct_energy_weather_daily` | subsistema e dia | carga, clima, fim de semana, feriados e bandeira |
 
+## Orquestração (Prefect)
+
+O fluxo executa as três coletas, o `dbt build` e a verificação de atualidade dos dados:
+
+```bash
+uv run energia-clima-fluxo
+```
+
+Se uma etapa falhar, as outras continuam com os dados disponíveis, e o fluxo termina como falho.
+Cada coleta tem mais duas tentativas, com 5 minutos de intervalo.
+
+Para executar todo dia às 8h (horário de Brasília), deixe dois terminais abertos:
+
+```bash
+uv run prefect server start                                                      # painel em http://127.0.0.1:4200
+PREFECT_API_URL=http://127.0.0.1:4200/api uv run energia-clima-fluxo --agendar
+```
+
 ## Gráfico e tabela de resultados
 
 Depois do dbt, este comando recria a imagem e imprime a tabela da seção Resultados:
@@ -112,7 +133,7 @@ uv run --group docs python scripts/grafico_resultados.py
 
 ```bash
 createdb energia_clima_teste   # usado pelos testes de banco, que apagam o schema raw
-uv run pytest
+uv run pytest                  # os testes do fluxo iniciam um servidor temporário do Prefect
 uv run ruff check .
 ```
 
@@ -124,12 +145,14 @@ uv run ruff check .
 - **Carga incremental (clima):** começa na primeira data que falta. A primeira carga traz 30 dias.
 - **Qualidade:** dias com horas faltando não são gravados e são buscados de novo depois.
 - **Fontes independentes:** a falha de uma não impede as outras, e o comando termina com erro.
+- **Orquestração leve:** o Prefect só chama a coleta e o dbt, que continuam funcionando sem ele.
 - **Camada bruta em JSONB:** preserva a série horária para as transformações futuras.
 
 ## Limitações
 
 - Revisões do ONS em anos anteriores só entram ao reprocessar o período com `--start`.
 - Um dia de clima já carregado não é buscado de novo, a não ser com `--start`.
+- O agendamento só funciona com o computador e os dois processos do Prefect ligados.
 - A bandeira é nacional e mensal: não explica diferenças entre regiões, e seu efeito se mistura
   com o da estação do ano. Serve como contexto, não como prova de efeito no consumo.
 
