@@ -3,22 +3,68 @@
 Projeto de engenharia de dados para responder: **quanto a temperatura influencia o consumo de
 energia em cada região do Brasil?**
 
+## Resultados
+
+**Nos dias úteis, cada 1 °C a mais está associado a cerca de 1% a mais de carga**, comparando dias
+do mesmo mês em cada região.
+
+![Quatro gráficos de dispersão, um por região, mostram a carga de energia aumentando com a temperatura média do dia](docs/temperatura_carga.png)
+
+| Subsistema | Correlação (todos os dias) | Correlação (dias úteis) | Carga por °C, no período | Carga por °C, no mesmo mês |
+|---|---|---|---|---|
+| Sudeste/Centro-Oeste | 0,60 | 0,78 | +1,8% | +1,0% (+465 MW médios) |
+| Sul | 0,55 | 0,74 | +1,5% | +0,8% (+120 MW médios) |
+| Nordeste | 0,59 | 0,68 | +3,9% | +1,2% (+169 MW médios) |
+| Norte | 0,69 | 0,72 | +3,4% | +1,1% (+93 MW médios) |
+
+Período: 01/01/2025 a 24/12/2026.
+
+- **Por que duas variações por °C:** a do período mistura temperatura, estação do ano e crescimento
+  do consumo. A do mesmo mês reduz essa mistura, por isso é menor e mais confiável.
+- **Sul:** a relação só aparece no calor. Abaixo de cerca de 18 °C a carga quase não muda, então a
+  média por °C subestima o efeito dos dias quentes.
+- **Dias úteis:** a relação fica mais forte sem fins de semana, feriados e pontos facultativos.
+- **Correlação não prova causa**, e uma única cidade representa o clima de cada região.
+
 ## Situação atual
 
 - [x] Coleta de clima pela API histórica da Open-Meteo
 - [x] Coleta da carga de energia diária (ONS)
 - [x] Coleta das bandeiras tarifárias mensais (ANEEL)
 - [x] Transformações e testes com dbt
+- [x] Gráfico e tabela de resultados
 - [ ] Orquestração com Prefect
 
 ## Arquitetura
 
-```
-Open-Meteo (API) ---+
-ONS (CSV anual) ----+--> extração (retentativas) -> validação -> PostgreSQL (raw) -> dbt
-ANEEL (CSV mensal) -+
+```mermaid
+flowchart LR
+    subgraph fontes[Fontes públicas]
+        meteo[Open-Meteo<br/>clima por hora, API]
+        ons[ONS<br/>carga diária, CSV]
+        aneel[ANEEL<br/>bandeira mensal, CSV]
+    end
 
-dbt: staging -> intermediate -> analytics.fct_energy_weather_daily
+    coleta[Coleta em Python<br/>retentativas e validação]
+
+    subgraph banco[PostgreSQL]
+        raw[(raw<br/>dados brutos)]
+        staging[staging<br/>limpeza e feriados]
+        intermediate[intermediate<br/>clima por dia]
+        mart[(analytics<br/>fct_energy_weather_daily)]
+    end
+
+    grafico[Gráfico e tabela<br/>de resultados]
+
+    meteo --> coleta
+    ons --> coleta
+    aneel --> coleta
+    coleta --> raw
+    raw -->|dbt| staging
+    staging -->|dbt| intermediate
+    staging -->|dbt| mart
+    intermediate -->|dbt| mart
+    mart --> grafico
 ```
 
 ## Como executar
@@ -54,19 +100,13 @@ A conexão do dbt usa o socket local; para mudar, veja as variáveis em `dbt/pro
 | `int_weather__daily` | cidade e dia | temperatura média, máxima, mínima e umidade |
 | `fct_energy_weather_daily` | subsistema e dia | carga, clima, fim de semana, feriados e bandeira |
 
-## Primeiros resultados
+## Gráfico e tabela de resultados
 
-Período: 01/01/2025 a 24/12/2026. Correlação entre temperatura média e carga:
+Depois do dbt, este comando recria a imagem e imprime a tabela da seção Resultados:
 
-| Subsistema | Todos os dias | Só dias úteis |
-|---|---|---|
-| Sudeste/Centro-Oeste | 0,60 | 0,78 |
-| Sul | 0,55 | 0,74 |
-| Norte | 0,69 | 0,72 |
-| Nordeste | 0,59 | 0,68 |
-
-A relação é mais forte quando se separam fins de semana, feriados e pontos facultativos.
-Correlação não prova causa: sazonalidade e crescimento do consumo também influenciam.
+```bash
+uv run --group docs python scripts/grafico_resultados.py
+```
 
 ## Testes
 
