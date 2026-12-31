@@ -13,3 +13,6 @@ SELECT 'cidade_' || s, s, d::date,
            'relative_humidity_2m', (SELECT jsonb_agg(70) FROM generate_series(1, 24)))
 FROM unnest(ARRAY['N', 'NE', 'S', 'SE']) AS s,
      generate_series(timestamp '2025-01-01', timestamp '2025-01-10', interval '1 day') AS d;
+
+INSERT INTO raw.aneel_tariff_flag (month, flag, surcharge_brl_mwh)
+VALUES ('2025-01-01', 'Verde', 0);

@@ -6,6 +6,7 @@ from pathlib import Path
 import psycopg
 from psycopg.types.json import Jsonb
 
+from energia_clima.aneel import FlagRecord
 from energia_clima.config import Location
 from energia_clima.ons import LoadRecord
 
@@ -26,6 +27,16 @@ VALUES (%s, %s, %s)
 ON CONFLICT (subsystem, date) DO UPDATE
 SET load_mwmed = EXCLUDED.load_mwmed, ingested_at = now()
 WHERE t.load_mwmed IS DISTINCT FROM EXCLUDED.load_mwmed
+"""
+
+# Só atualiza quando a ANEEL corrige a bandeira ou o valor.
+UPSERT_FLAG = """
+INSERT INTO raw.aneel_tariff_flag AS t (month, flag, surcharge_brl_mwh)
+VALUES (%s, %s, %s)
+ON CONFLICT (month) DO UPDATE
+SET flag = EXCLUDED.flag, surcharge_brl_mwh = EXCLUDED.surcharge_brl_mwh, ingested_at = now()
+WHERE (t.flag, t.surcharge_brl_mwh)
+    IS DISTINCT FROM (EXCLUDED.flag, EXCLUDED.surcharge_brl_mwh)
 """
 
 
@@ -51,4 +62,11 @@ def upsert_load(connection: psycopg.Connection, records: list[LoadRecord]) -> in
     """Grava os registros e retorna quantos são novos ou mudaram."""
     with connection.cursor() as cursor:
         cursor.executemany(UPSERT_LOAD, [(r.subsystem, r.date, r.load_mwmed) for r in records])
+        return cursor.rowcount
+
+
+def upsert_flags(connection: psycopg.Connection, records: list[FlagRecord]) -> int:
+    """Grava as bandeiras e retorna quantas são novas ou mudaram."""
+    with connection.cursor() as cursor:
+        cursor.executemany(UPSERT_FLAG, [(r.month, r.flag, r.surcharge_brl_mwh) for r in records])
         return cursor.rowcount

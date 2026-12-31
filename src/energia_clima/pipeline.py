@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import psycopg
 
-from energia_clima import database, ons, openmeteo
+from energia_clima import aneel, database, ons, openmeteo
 from energia_clima.config import (
     ARCHIVE_DELAY_DAYS,
     DATABASE_URL,
@@ -82,6 +82,21 @@ def run_load(
         )
 
 
+def run_flags(
+    connection: psycopg.Connection, client: httpx.Client, start: date | None, end: date | None
+) -> None:
+    # O arquivo é pequeno e traz todo o histórico, então é relido por inteiro.
+    first_month = start.replace(day=1) if start else None
+    records = [
+        r
+        for r in aneel.fetch(client)
+        if (not first_month or r.month >= first_month) and (not end or r.month <= end)
+    ]
+    with connection.transaction():
+        changed = database.upsert_flags(connection, records)
+    logger.info("ANEEL: %d meses lidos, %d novos ou revisados", len(records), changed)
+
+
 def run(source: str = "tudo", start: date | None = None, end: date | None = None) -> None:
     today = datetime.now(ZoneInfo(TIMEZONE)).date()
 
@@ -95,8 +110,9 @@ def run(source: str = "tudo", start: date | None = None, end: date | None = None
                 connection, client, start, end or today - timedelta(days=ARCHIVE_DELAY_DAYS)
             ),
             "carga": lambda: run_load(connection, client, start, end, today),
+            "bandeira": lambda: run_flags(connection, client, start, end),
         }
-        # As fontes são independentes: a falha de uma não impede a coleta da outra.
+        # As fontes são independentes: a falha de uma não impede a coleta das outras.
         failed = []
         for name, collect in collectors.items():
             if source not in (name, "tudo"):
@@ -112,8 +128,12 @@ def run(source: str = "tudo", start: date | None = None, end: date | None = None
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Coleta dados de clima e carga de energia.")
-    parser.add_argument("source", nargs="?", choices=["clima", "carga", "tudo"], default="tudo")
+    parser = argparse.ArgumentParser(
+        description="Coleta dados de clima, carga de energia e bandeiras tarifárias."
+    )
+    parser.add_argument(
+        "source", nargs="?", choices=["clima", "carga", "bandeira", "tudo"], default="tudo"
+    )
     parser.add_argument("--start", type=date.fromisoformat, help="AAAA-MM-DD (reprocessamento)")
     parser.add_argument("--end", type=date.fromisoformat, help="AAAA-MM-DD")
     args = parser.parse_args()

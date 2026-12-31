@@ -37,6 +37,20 @@ models:
       - name: load_mwmed
         data_tests: [not_null]
 
+  - name: stg_aneel__tariff_flag
+    description: Bandeira tarifária nacional por mês.
+    columns:
+      - name: month
+        data_tests: [not_null, unique]
+      - name: tariff_flag
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Verde, Amarela, Vermelha P1, Vermelha P2, Escassez Hídrica]
+      - name: tariff_surcharge_brl_mwh
+        data_tests: [not_null]
+
   - name: int_weather__daily
     description: Resumo diário do clima por cidade.
     columns:
@@ -67,3 +81,12 @@ models:
       - name: is_business_day
         description: Falso em fins de semana, feriados e pontos facultativos.
         data_tests: [not_null]
+      - name: tariff_flag
+        description: Bandeira tarifária do mês. É nacional, igual em todos os subsistemas.
+        data_tests:
+          # Mês ainda sem bandeira não remove dias da tabela, só gera aviso.
+          - not_null:
+              config:
+                severity: warn
+      - name: tariff_surcharge_brl_mwh
+        description: Valor adicional da bandeira, em R$/MWh.

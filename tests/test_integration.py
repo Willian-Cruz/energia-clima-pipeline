@@ -10,6 +10,7 @@ import pytest
 from psycopg.conninfo import conninfo_to_dict
 
 from energia_clima import database, pipeline
+from energia_clima.aneel import FlagRecord
 from energia_clima.config import LOCATIONS
 from energia_clima.ons import LoadRecord
 
@@ -51,6 +52,26 @@ def test_load_upsert_is_idempotent_and_applies_revisions(db):
     assert ingested_at > first[0][1]
 
 
+def flag(month="2025-05-01", name="Amarela", value="18,85"):
+    return FlagRecord(DatCompetencia=month, NomBandeiraAcionada=name, VlrAdicionalBandeira=value)
+
+
+def test_flag_upsert_is_idempotent_and_applies_revisions(db):
+    assert database.upsert_flags(db, [flag()]) == 1
+    assert database.upsert_flags(db, [flag()]) == 0
+    assert database.upsert_flags(db, [flag(name="Vermelha P1", value="44,63")]) == 1
+    saved = db.execute("SELECT flag, surcharge_brl_mwh FROM raw.aneel_tariff_flag").fetchall()
+    assert saved == [("Vermelha P1", Decimal("44.63"))]
+
+
+def test_flag_period_includes_the_month_of_the_start_date(db, monkeypatch):
+    months = ["2025-04-01", "2025-05-01", "2025-06-01", "2025-07-01"]
+    monkeypatch.setattr(pipeline.aneel, "fetch", lambda client: [flag(m) for m in months])
+    pipeline.run_flags(db, None, date(2025, 5, 15), date(2025, 6, 10))
+    saved = db.execute("SELECT month FROM raw.aneel_tariff_flag ORDER BY month").fetchall()
+    assert saved == [(date(2025, 5, 1),), (date(2025, 6, 1),)]
+
+
 def weather_api(request):
     params = request.url.params
     first, last = date.fromisoformat(params["start_date"]), date.fromisoformat(params["end_date"])
@@ -75,18 +96,20 @@ def test_deleted_days_are_reloaded(db):
         assert len(database.loaded_dates(db, location.city)) == 10
 
 
-@pytest.mark.parametrize(
-    "broken, working", [("run_weather", "run_load"), ("run_load", "run_weather")]
-)
-def test_one_source_failing_does_not_stop_the_other(db, monkeypatch, broken, working):
+COLLECTORS = ("run_weather", "run_load", "run_flags")
+
+
+@pytest.mark.parametrize("broken", COLLECTORS)
+def test_one_source_failing_does_not_stop_the_others(db, monkeypatch, broken):
     called = []
 
     def fail(*args):
         raise httpx.ConnectError("fora do ar")
 
     monkeypatch.setattr(pipeline, "DATABASE_URL", TEST_URL)
+    for name in COLLECTORS:
+        monkeypatch.setattr(pipeline, name, lambda *args, name=name: called.append(name))
     monkeypatch.setattr(pipeline, broken, fail)
-    monkeypatch.setattr(pipeline, working, lambda *args: called.append(True))
     with pytest.raises(pipeline.PipelineError):
         pipeline.run()
-    assert called == [True]
+    assert called == [name for name in COLLECTORS if name != broken]
