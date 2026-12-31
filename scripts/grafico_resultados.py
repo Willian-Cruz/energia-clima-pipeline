@@ -16,10 +16,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 OUTPUT = Path(__file__).resolve().parents[1] / "docs" / "temperatura_carga.png"
 
 REGIONS = {
-    "SE": "Sudeste/Centro-Oeste (São Paulo)",
-    "S": "Sul (Porto Alegre)",
-    "NE": "Nordeste (Recife)",
-    "N": "Norte (Manaus)",
+    "SE": "Sudeste/Centro-Oeste",
+    "S": "Sul",
+    "NE": "Nordeste",
+    "N": "Norte",
 }
 BLUE, ORANGE = "#257de0", "#f47230"
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
@@ -144,8 +144,8 @@ def draw(points: list, curve: list, summary: dict, period: str) -> None:
         0.06,
         0.015,
         f"Cada ponto é um dia, de {period}. Outros dias: fins de semana, feriados e pontos "
-        "facultativos.\nFontes: ONS e Open-Meteo. Clima de uma cidade por região. "
-        "Correlação não prova causa.",
+        "facultativos.\nFontes: ONS, Open-Meteo e IBGE. Clima: média das capitais, ponderada pela "
+        "população dos estados. Correlação não prova causa.",
         fontsize=8,
         color=MUTED,
     )
@@ -175,7 +175,7 @@ def main() -> None:
     for code, title in REGIONS.items():
         every, business, overall, slope, same_month = summary[code]
         print(
-            f"| {title.split(' (')[0]} | {decimal_comma(every, 2)} | {decimal_comma(business, 2)} "
+            f"| {title} | {decimal_comma(every, 2)} | {decimal_comma(business, 2)} "
             f"| +{decimal_comma(overall, 1)}% "
             f"| +{decimal_comma(same_month, 1)}% (+{slope:.0f} MW médios) |"
         )

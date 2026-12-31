@@ -2,7 +2,7 @@
 select
     l.subsystem,
     l.date,
-    w.city as weather_city,
+    w.cities as weather_cities,
     l.load_mwmed,
     w.temperature_avg_c,
     w.temperature_max_c,
@@ -16,7 +16,7 @@ select
     b.tariff_flag,
     b.tariff_surcharge_brl_mwh
 from {{ ref('stg_ons__load') }} as l
-inner join {{ ref('int_weather__daily') }} as w
+inner join {{ ref('int_weather__subsystem_daily') }} as w
     on l.subsystem = w.subsystem and l.date = w.date
 left join {{ ref('feriados') }} as f
     on l.date = f.date

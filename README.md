@@ -5,17 +5,18 @@ energia em cada região do Brasil?**
 
 ## Resultados
 
-**Nos dias úteis, cada 1 °C a mais está associado a cerca de 1% a mais de carga**, comparando dias
-do mesmo mês em cada região.
+**Nos dias úteis, cada 1 °C a mais está associado a 1% a 3% a mais de carga, conforme a região**:
+cerca de 3% no Norte e no Nordeste, 1,7% no Sudeste/Centro-Oeste e 1% no Sul, comparando dias do
+mesmo mês.
 
 ![Quatro gráficos de dispersão, um por região, mostram a carga de energia aumentando com a temperatura média do dia](docs/temperatura_carga.png)
 
 | Subsistema | Correlação (todos os dias) | Correlação (dias úteis) | Carga por °C, no período | Carga por °C, no mesmo mês |
 |---|---|---|---|---|
-| Sudeste/Centro-Oeste | 0,60 | 0,78 | +1,7% | +1,0% (+466 MW médios) |
-| Sul | 0,55 | 0,74 | +1,5% | +0,8% (+124 MW médios) |
-| Nordeste | 0,59 | 0,68 | +3,9% | +1,2% (+169 MW médios) |
-| Norte | 0,69 | 0,72 | +3,4% | +1,1% (+92 MW médios) |
+| Sudeste/Centro-Oeste | 0,65 | 0,85 | +2,6% | +1,7% (+795 MW médios) |
+| Sul | 0,55 | 0,74 | +1,8% | +1,0% (+146 MW médios) |
+| Nordeste | 0,70 | 0,81 | +6,1% | +3,0% (+425 MW médios) |
+| Norte | 0,83 | 0,88 | +6,8% | +3,0% (+262 MW médios) |
 
 Período: 01/01/2025 a 25/12/2026.
 
@@ -26,7 +27,9 @@ Período: 01/01/2025 a 25/12/2026.
 - **Dias úteis:** a relação fica mais forte sem fins de semana, feriados e pontos facultativos.
   O Dia do Servidor e os pontos facultativos de meio período contam como dias úteis; retirá-los
   quase não muda o resultado.
-- **Correlação não prova causa**, e uma única cidade representa o clima de cada região.
+- **Clima da região:** média das capitais, com peso igual à população do estado. Com uma só cidade
+  por região, o efeito no mesmo mês parecia menor (0,8% a 1,2%), porque ela representava mal o resto.
+- **Correlação não prova causa.** Umidade, chuva e atividade econômica também influenciam a carga.
 
 ## Situação atual
 
@@ -52,8 +55,8 @@ flowchart LR
 
     subgraph banco[PostgreSQL]
         raw[(raw<br/>dados brutos)]
-        staging[staging<br/>limpeza e feriados]
-        intermediate[intermediate<br/>clima por dia]
+        staging[staging<br/>limpeza, feriados e pesos]
+        intermediate[intermediate<br/>clima por cidade e região]
         mart[(analytics<br/>fct_energy_weather_daily)]
     end
 
@@ -81,8 +84,11 @@ createdb energia_clima
 uv sync
 uv run energia-clima                                          # carga incremental das três fontes
 uv run energia-clima carga                                    # só o ONS (ou: clima, bandeira)
-uv run energia-clima --start 2025-01-01 --end 2025-12-31      # reprocessa um período
+uv run energia-clima --start 2025-01-01 --end 2025-12-31      # carrega ou reprocessa um período
 ```
+
+A primeira carga traz só 30 dias de clima. Para o histórico dos resultados, use
+`uv run energia-clima --start 2025-01-01`.
 
 Para usar outra conexão, defina a variável `DATABASE_URL`.
 
@@ -103,6 +109,7 @@ A conexão do dbt usa o socket local; para mudar, veja as variáveis em `dbt/pro
 | `stg_ons__load` | subsistema e dia | carga em MW médios |
 | `stg_aneel__tariff_flag` | mês | bandeira tarifária e valor adicional em R$/MWh |
 | `int_weather__daily` | cidade e dia | temperatura média, máxima, mínima e umidade |
+| `int_weather__subsystem_daily` | subsistema e dia | média das capitais, ponderada pela população dos estados |
 | `fct_energy_weather_daily` | subsistema e dia | carga, clima, fim de semana, feriados e bandeira |
 
 ## Orquestração (Prefect)
@@ -160,10 +167,14 @@ uv run ruff check .
 - A bandeira é nacional e mensal: não explica diferenças entre regiões, e seu efeito se mistura
   com o da estação do ano. Serve como contexto, não como prova de efeito no consumo.
 
-Cada subsistema do ONS é representado por uma única cidade (São Paulo, Porto Alegre, Recife e
-Manaus). É uma aproximação, não a média climática da região.
+O clima de cada subsistema vem de 26 capitais, com pesos em `dbt/seeds/capitais.csv`. É uma
+aproximação: o interior não é medido, e a população não é o mesmo que o consumo. A divisão é a do
+ONS: o Maranhão fica no Norte; Acre e Rondônia, no Sudeste/Centro-Oeste. Roraima fica de fora porque
+só entrou no sistema interligado em setembro de 2025. Um dia só entra na tabela final quando há
+clima de todas as capitais do subsistema; o dbt avisa quando falta alguma.
 
 Dados de clima: [Open-Meteo](https://open-meteo.com/). Carga de energia:
 [ONS Dados Abertos](https://dados.ons.org.br/dataset/carga-energia) (CC BY).
 Bandeiras tarifárias: [ANEEL Dados Abertos](https://dadosabertos.aneel.gov.br/dataset/bandeiras-tarifarias)
 (ODbL).
+População dos estados: [IBGE, Censo 2022](https://sidra.ibge.gov.br/tabela/4714).

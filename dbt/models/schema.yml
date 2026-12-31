@@ -15,6 +15,21 @@ seeds:
               arguments:
                 values: [feriado, ponto_facultativo]
 
+  - name: capitais
+    description: >-
+      Capitais usadas no clima de cada subsistema. O peso é a população do estado no Censo 2022
+      (IBGE, tabela 4714).
+    columns:
+      - name: city
+        data_tests: [not_null, unique]
+      - name: subsystem
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [N, NE, S, SE]
+      - name: population
+        data_tests: [not_null]
+
 models:
   - name: stg_openmeteo__hourly
     description: Clima por cidade e hora (horário de Brasília).
@@ -64,6 +79,11 @@ models:
                 values: [24]
                 quote: false
 
+  - name: int_weather__subsystem_daily
+    description: >-
+      Clima diário por subsistema: média das capitais, com peso igual à população do estado.
+      As temperaturas máxima e mínima também são médias entre as capitais.
+
   - name: fct_energy_weather_daily
     description: Carga de energia e clima por subsistema e dia.
     columns:
@@ -72,8 +92,8 @@ models:
         data_tests: [not_null]
       - name: date
         data_tests: [not_null]
-      - name: weather_city
-        description: Cidade usada como aproximação do clima da região.
+      - name: weather_cities
+        description: Número de capitais na média do clima do subsistema.
       - name: load_mwmed
         description: Carga de energia, em MW médios.
         data_tests: [not_null]
